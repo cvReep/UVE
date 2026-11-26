@@ -69,14 +69,30 @@ console.log('  project', project.id);
 
 const ref = await upload(refFile, {role: 'reference', rightsConfirmed: 'true', projectId: project.id, license: 'CC-BY 3.0', attribution: 'Big Buck Bunny trailer (CC-BY 3.0) © Blender Foundation | peach.blender.org'});
 const foot = await upload(footageFile, {role: 'footage', projectId: project.id, license: 'CC-BY 3.0', attribution: 'Tears of Steel casting (CC-BY 3.0) © Blender Foundation | mango.blender.org'});
-await api('PATCH', `/api/library/${ref.id}`, {niche: 'film trailers', platform: 'youtube', publishedAt: '2008-05-30T00:00:00Z'});
-await waitJobs((j) => j.ref?.assetId === ref.id || j.ref?.assetId === foot.id, 'analysis');
+await api('PATCH', `/api/library/${ref.id}`, {niche: 'animated film trailers', platform: 'youtube', publishedAt: '2008-05-30T00:00:00Z'});
+// Extra library references (not in the project) so the Trend Lab has a set of examples.
+const extra: [string, string, string][] = [
+  ['sintel-trailer.mp4', 'Sintel trailer (CC-BY 3.0) © Blender Foundation | durian.blender.org', '2010-09-27T00:00:00Z'],
+  ['caminandes-3-trailer.mp4', 'Caminandes 3: Llamigos trailer (CC-BY) © Blender Foundation', '2015-12-14T00:00:00Z'],
+  ['cosmos-laundromat-trailer.mp4', 'Cosmos Laundromat trailer (CC-BY) © Blender Foundation | gooseberry.blender.org', '2015-05-01T00:00:00Z'],
+];
+const extraIds: string[] = [];
+for (const [file, attribution, date] of extra) {
+  const fp = path.join(media, file);
+  if (!fs.existsSync(fp)) continue;
+  const a = await upload(fp, {role: 'reference', rightsConfirmed: 'true', license: 'CC-BY', attribution});
+  await api('PATCH', `/api/library/${a.id}`, {niche: 'animated film trailers', platform: 'youtube', publishedAt: date});
+  extraIds.push(a.id);
+}
+await waitJobs((j) => [ref.id, foot.id, ...extraIds].includes(j.ref?.assetId), 'analysis');
 console.log('\n  ✓ analysis complete');
 
 const breakdown = await api('GET', `/api/assets/${ref.id}/breakdown`);
 console.log(`  ✓ breakdown: ${breakdown.summary} (${breakdown.insights.length} insights)`);
 const recipe = await api('POST', `/api/recipes/from-reference/${ref.id}`, {projectId: project.id});
 console.log(`  ✓ recipe: ${recipe.name} (${recipe.sections.length} sections)`);
+const trends = await api('GET', '/api/trends');
+console.log(`  ✓ Trend Lab: ${trends.findings.length} recurring components across ${trends.n} references`);
 
 const gen = await api('POST', `/api/projects/${project.id}/generate`, {recipeId: recipe.id});
 await waitJobs((j) => j.id === gen.id, 'generating');

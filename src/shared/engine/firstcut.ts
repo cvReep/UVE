@@ -9,7 +9,7 @@ import type {
   SectionRole, TitleStyleId, TransitionKind, MotionKind, VideoItem,
 } from '../types';
 import {emptyCut, placeholderItem, textItem, trackByName, videoItem, audioItem} from '../factory';
-import {mainVideoTrack, quantize, uid, itemEnd, cutDuration} from '../timeline';
+import {mainVideoTrack, quantize, uid, itemEnd, cutDuration, plainClone} from '../timeline';
 import {bestTakes, buildUnits, framingFor, speakerTimeline, splitBySpeaker, stabilizeFaceTracks, tighten, type EngineFootage, type Piece, type Unit} from './units';
 import {hookTitleFrom, keywords} from './copy';
 
@@ -116,7 +116,9 @@ function fitBudget(units: Unit[], budget: number, maxGap: number, removeFillers:
 // ── Plans per strategy ──────────────────────────────────────────────────────
 
 function basePlan(strategy: StrategyId, brief: Brief, recipe?: Recipe | null): Plan {
-  const vertical = (recipe?.format.aspect ?? (brief.platform === 'youtube' ? '16:9' : '9:16')) !== '16:9';
+  // Caption/title defaults follow YOUR delivery platform, never the reference's aspect.
+  void recipe;
+  const vertical = brief.platform !== 'youtube';
   return {
     name: STRATEGY_INFO[strategy].name,
     strategy,
@@ -687,7 +689,7 @@ export function regenerateRange(cut: Cut, range: [number, number], opts: Generat
       for (const key of unitKeys) {
         const orig = byKey.get(key);
         const sample = run.find((r) => r.engineRef!.unit === key)!;
-        if (!orig) { for (const r of run.filter((x) => x.engineRef!.unit === key)) { newItems.push({...structuredClone(r), start: cursor} as VideoItem); cursor += r.duration; } continue; }
+        if (!orig) { for (const r of run.filter((x) => x.engineRef!.unit === key)) { newItems.push({...plainClone(r), start: cursor} as VideoItem); cursor += r.duration; } continue; }
         const takes = byGroup.get(orig.group) ?? [orig];
         const alt = takes.length > 1 ? takes[(takes.findIndex((t) => t.key === orig.key) + seed) % takes.length] : orig;
         const gap = takes.length > 1 ? 0.3 : (seed % 2 ? 0.18 : 0.4);
@@ -703,7 +705,7 @@ export function regenerateRange(cut: Cut, range: [number, number], opts: Generat
           punch = !punch;
           const zoom = punch ? 1.12 : 1;
           newItems.push({
-            ...structuredClone(sample), id: uid('vid'), assetId: alt.assetId, in: p.srcStart, start: quantize(cursor, fps), duration: dur,
+            ...plainClone(sample), id: uid('vid'), assetId: alt.assetId, in: p.srcStart, start: quantize(cursor, fps), duration: dur,
             framing: framingFor(an, p.srcStart, p.srcEnd, dims.w / dims.h, p.speaker, zoom, dur),
             engineRef: {...sample.engineRef!, unit: alt.key, take: alt.take},
             provenance: {source: ctx.source, detail: `Regenerated · ${takes.length > 1 ? `take ${alt.take + 1} of ${takes.length}` : 'new rhythm'}`},

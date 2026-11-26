@@ -1,6 +1,6 @@
 // Pure, immutable timeline operations. Used by the editor UI (with undo/redo),
 // the first-cut engine, section regeneration and the tests.
-import {produce, type Draft} from 'immer';
+import {produce, current, isDraft, type Draft} from 'immer';
 import type {
   AudioItem, Cut, Framing, Keyframe, TimelineItem, Track, TrackKind, VideoItem, ImageItem,
 } from './types';
@@ -129,8 +129,13 @@ function shiftKeyframesForHeadTrim(kfs: Keyframe<Framing>[], delta: number): Key
 
 // ── Overlap resolution (overwrite semantics) ────────────────────────────────
 
+/** Deep copy that also works on Immer drafts (proxies can't be structuredClone'd). */
+export function plainClone<T>(x: T): T {
+  return structuredClone(isDraft(x) ? current(x as Draft<T>) as T : x);
+}
+
 function cloneWithId<T extends TimelineItem>(it: T): T {
-  return {...structuredClone(it), id: uid(it.type)};
+  return {...plainClone(it), id: uid(it.type)};
 }
 
 function trimHead(it: Draft<TimelineItem>, newStart: number) {
@@ -203,7 +208,7 @@ export function insertItem(cut: Cut, trackId: string, item: TimelineItem, opts: 
     const track = d.tracks.find((t) => t.id === trackId);
     if (!track) throw new Error(`Track ${trackId} not found`);
     if (track.locked) return;
-    const it = structuredClone(item) as Draft<TimelineItem>;
+    const it = plainClone(item) as Draft<TimelineItem>;
     if (opts.ripple) {
       // split anything straddling the insert point, then push later items right
       for (const other of [...track.items]) {
