@@ -33,7 +33,7 @@ export function Connections({params}: {params: URLSearchParams}) {
           {c.connected ? (
             <button className="btn danger" onClick={async () => { if (!confirm(`Disconnect ${name}? Tokens are revoked (where supported) and deleted from this machine.`)) return; try { await del(`/api/connections/${key}`); reload(); toast('Disconnected'); } catch (e) { toastError(e); } }}><Trash2 size={14} /> Disconnect</button>
           ) : (
-            <a className={`btn ${c.configured ? 'primary' : ''}`} aria-disabled={!c.configured} href={c.configured ? `/api/connections/${key}/start?returnTo=${encodeURIComponent('/#/connections')}` : undefined} onClick={(e) => { if (!c.configured) { e.preventDefault(); toast('Add the credentials to .env and restart first (see setup).', 'error'); } }}>Connect {name}</a>
+            <a className={`btn ${c.configured ? 'primary' : ''}`} aria-disabled={!c.configured} href={c.configured ? `/api/connections/${key}/start?returnTo=${encodeURIComponent(`${window.location.origin}/#/connections`)}` : undefined} onClick={(e) => { if (!c.configured) { e.preventDefault(); toast('Add the credentials to .env and restart first (see setup).', 'error'); } }}>Connect {name}</a>
           )}
         </div>
       </div>

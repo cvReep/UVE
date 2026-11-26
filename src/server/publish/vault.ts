@@ -98,8 +98,19 @@ export function createOAuthState(platform: Platform, returnTo = '/'): {state: st
   const state = crypto.randomBytes(24).toString('base64url');
   const verifier = crypto.randomBytes(48).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
-  pending.set(state, {platform, verifier, created: Date.now(), returnTo: returnTo.startsWith('/') ? returnTo : '/'});
+  pending.set(state, {platform, verifier, created: Date.now(), returnTo: safeReturnTo(returnTo)});
   return {state, verifier, challenge};
+}
+
+/** Only same-app destinations: relative paths, localhost, or the configured public URL (no open redirects). */
+export function safeReturnTo(returnTo: string): string {
+  if (returnTo.startsWith('/') && !returnTo.startsWith('//')) return returnTo;
+  try {
+    const u = new URL(returnTo);
+    const pub = new URL(config.publicBaseUrl);
+    if ((u.protocol === 'http:' || u.protocol === 'https:') && (['localhost', '127.0.0.1'].includes(u.hostname) || u.origin === pub.origin)) return u.toString();
+  } catch { /* fall through */ }
+  return '/';
 }
 
 export function consumeOAuthState(state: string | undefined, platform: Platform): {verifier: string; returnTo: string} {

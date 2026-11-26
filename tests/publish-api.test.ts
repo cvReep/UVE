@@ -14,7 +14,7 @@ process.env.INSTAGRAM_APP_ID = '';
 process.env.INSTAGRAM_APP_SECRET = '';
 
 const {buildApp} = await import('../src/server/app');
-const {vault, encrypt, decrypt, createOAuthState, consumeOAuthState, issueConfirmation, checkConfirmation} = await import('../src/server/publish/vault');
+const {vault, encrypt, decrypt, createOAuthState, consumeOAuthState, issueConfirmation, checkConfirmation, safeReturnTo} = await import('../src/server/publish/vault');
 const {projects} = await import('../src/server/store');
 const {emptyCut} = await import('../src/shared/factory');
 
@@ -56,6 +56,12 @@ describe('OAuth state & confirmations', () => {
     expect(() => consumeOAuthState(s2.state, 'youtube')).toThrow(); // replay
     expect(() => consumeOAuthState('forged', 'youtube')).toThrow();
     expect(() => consumeOAuthState(undefined, 'youtube')).toThrow();
+  });
+  it('only redirects back to this app after OAuth (no open redirect)', () => {
+    expect(safeReturnTo('/#/connections')).toBe('/#/connections');
+    expect(safeReturnTo('http://localhost:5173/#/connections')).toBe('http://localhost:5173/#/connections');
+    expect(safeReturnTo('https://evil.example.com/')).toBe('/');
+    expect(safeReturnTo('//evil.example.com')).toBe('/');
   });
   it('confirmation tokens are single-use and bound to one publish request', () => {
     const t = issueConfirmation('pub_a');

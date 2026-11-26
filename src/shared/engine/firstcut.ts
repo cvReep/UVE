@@ -10,7 +10,7 @@ import type {
 } from '../types';
 import {emptyCut, placeholderItem, textItem, trackByName, videoItem, audioItem} from '../factory';
 import {mainVideoTrack, quantize, uid, itemEnd, cutDuration, plainClone} from '../timeline';
-import {bestTakes, buildUnits, framingFor, speakerTimeline, splitBySpeaker, stabilizeFaceTracks, tighten, type EngineFootage, type Piece, type Unit} from './units';
+import {bestTakes, buildUnits, framingFor, similarity, speakerTimeline, splitBySpeaker, stabilizeFaceTracks, tighten, type EngineFootage, type Piece, type Unit} from './units';
 import {hookTitleFrom, keywords} from './copy';
 
 export type StrategyId = 'hook-first' | 'story' | 'tight' | 'recipe' | 'highlights' | 'explainer' | 'clips';
@@ -143,7 +143,7 @@ function basePlan(strategy: StrategyId, brief: Brief, recipe?: Recipe | null): P
   };
 }
 
-function planHookFirst(units: Unit[], brief: Brief, hookTitle: string | undefined, hookIndex = 0): Plan {
+function planHookFirst(units: Unit[], brief: Brief, titles: string[] = [], hookIndex = 0): Plan {
   const p = basePlan('hook-first', brief);
   const takes = bestTakes(units).filter((u) => u.hasSpeech);
   if (!takes.length) return p;
@@ -160,7 +160,9 @@ function planHookFirst(units: Unit[], brief: Brief, hookTitle: string | undefine
     sec('point', 'Story', body.slice(ctxN, -1)),
     ...(body.length > ctxN ? [sec('payoff', 'Payoff', body.slice(-1), {motion: 'slow-push'})] : []),
   ].filter((s) => s.units.length);
-  p.hookTitle = hookTitle ?? hookTitleFrom(hook.text, brief);
+  // Title from a DIFFERENT strong line (premise), so it doesn't duplicate the caption.
+  const others = ranked.filter((u) => u.key !== hook.key).map((u) => hookTitleFrom(u.text, {}));
+  p.hookTitle = pickTitle([...titles.slice(hookIndex), ...titles, ...others], hook.text, brief);
   p.maxGap = 0.25;
   p.rationale.push(`Opens on “${hook.text.slice(0, 90)}” — strongest hook score (${hook.reasons.slice(0, 3).join(', ') || 'energy and clarity'}), moved from ${fmt(hook.start)} in the source to the first second.`);
   return p;
@@ -321,7 +323,7 @@ function planClips(units: Unit[], brief: Brief): Plan[] {
   });
 }
 
-function planRecipe(units: Unit[], brief: Brief, recipe: Recipe, hookTitle?: string): Plan {
+function planRecipe(units: Unit[], brief: Brief, recipe: Recipe, titles: string[] = []): Plan {
   const p = basePlan('recipe', brief, recipe);
   p.name = `Recipe · ${recipe.name.replace(/ recipe$/i, '')}`;
   p.recipeId = recipe.id;
@@ -368,9 +370,23 @@ function planRecipe(units: Unit[], brief: Brief, recipe: Recipe, hookTitle?: str
   p.ctaText = recipe.ending.ctaText || brief.ctaText || 'Follow for more';
   p.ctaHold = recipe.ending.type === 'none' || recipe.ending.type === 'loop' ? 0 : recipe.ending.holdSec;
   p.beatSync = !speech;
-  p.hookTitle = recipe.hook.textOnScreen ? hookTitle ?? (sections[0]?.units[0] ? hookTitleFrom(sections[0].units[0].text, brief) : brief.title) : undefined;
+  const hookText = sections[0]?.units[0]?.text ?? '';
+  const alt = pool.filter((u) => u.text && u.text !== hookText).sort((a, b) => b.hookScore - a.hookScore).map((u) => hookTitleFrom(u.text, {}));
+  p.hookTitle = recipe.hook.textOnScreen ? pickTitle([...titles, ...alt], hookText, brief) : undefined;
   p.rationale.push(`Follows “${recipe.name}”: ${recipe.sections.length} sections, target shot length ≈ ${recipe.pacing.targetShotLen} s, ${recipe.captions.enabled ? `${recipe.captions.style} captions` : 'no captions'}, ${recipe.audio.music ? `${recipe.audio.musicMood} bed at ${recipe.audio.musicLevelDb} dB` : 'no music'}.`);
   return p;
+}
+
+/** A hook title must add information, not repeat the caption under it. */
+function pickTitle(candidates: (string | undefined)[], avoid: string, brief: Brief): string | undefined {
+  if (brief.title?.trim()) return brief.title.trim();
+  const seen = new Set<string>();
+  for (const c of candidates) {
+    if (!c || seen.has(c)) continue;
+    seen.add(c);
+    if (similarity(c, avoid) < 0.45) return c;
+  }
+  return undefined; // better no title than a duplicate of the spoken line
 }
 
 const capWords = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
@@ -610,13 +626,13 @@ export function generateCuts(opts: GenerateOptions): Cut[] {
     .map((s) => (!hasSpeech && s !== 'highlights' && s !== 'recipe' ? 'highlights' : s));
   const plans: Plan[] = [];
   for (const s of [...new Set(strategies)]) {
-    if (s === 'hook-first') plans.push(planHookFirst(units, opts.brief, opts.hookTitles?.[0]));
+    if (s === 'hook-first') plans.push(planHookFirst(units, opts.brief, opts.hookTitles ?? []));
     else if (s === 'story') plans.push(planStory(units, opts.brief));
     else if (s === 'tight') plans.push(planTight(units, opts.brief));
     else if (s === 'explainer') plans.push(planExplainer(units, opts.brief));
     else if (s === 'highlights') plans.push(planHighlights(units, opts.brief, opts.sounds));
     else if (s === 'clips') plans.push(...planClips(units, opts.brief));
-    else if (s === 'recipe' && opts.recipe) plans.push(planRecipe(units, opts.brief, opts.recipe, opts.hookTitles?.[0]));
+    else if (s === 'recipe' && opts.recipe) plans.push(planRecipe(units, opts.brief, opts.recipe, opts.hookTitles ?? []));
   }
   return plans.filter((p) => p.sections.length).map((p) => assemble(p, ctx));
 }
@@ -629,7 +645,7 @@ export function hookVariants(opts: GenerateOptions, n = 3): Cut[] {
   const out: Cut[] = [];
   const titles = opts.hookTitles ?? [];
   for (let i = 0; i < n; i++) {
-    const plan = planHookFirst(units, opts.brief, titles[i], i);
+    const plan = planHookFirst(units, opts.brief, titles, i);
     if (!plan.sections.length) break;
     plan.name = `Hook ${String.fromCharCode(65 + i)}`;
     const c = assemble(plan, ctx);

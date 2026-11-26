@@ -7,3 +7,5 @@ worker/__pycache__/
 worker/models/whisper/
 samples/media/
 .DS_Store
+.venv/
+share/

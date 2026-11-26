@@ -1,0 +1,5 @@
+numpy>=1.26
+opencv-python-headless>=4.10,<5     # 4.x still bundles Haar cascades (fallback face detector)
+faster-whisper>=1.1                 # word-level speech-to-text (CTranslate2, CPU int8)
+rapidocr_onnxruntime>=1.2           # on-screen text (OCR) in reference videos
+pocketsphinx>=5.0                   # offline speech-to-text fallback (model bundled in wheel)

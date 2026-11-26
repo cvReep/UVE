@@ -4,7 +4,7 @@
 import type {Brief, Platform, TimelineWord} from '../types';
 import {tokens} from './units';
 
-const STRONG = /\b(never|always|secret|mistake|truth|worst|best|nobody|everyone|stop|why|how|nightmare|freaked|awesome|crazy|love|hate|done|finally|wrong|robot|space|passion\w*)\b/i;
+const STRONG = /\b(never|always|secret|mistake|truth|worst|best|nobody|everyone|stop|nightmares?|freaked|awesome|crazy|love|hate|done|finally|wrong|robot\w*|space|passion\w*|death|chased|jerk)\b/i;
 
 export function keywords(text: string, k = 8): string[] {
   const counts = new Map<string, number>();
@@ -27,11 +27,21 @@ export function hookTitleFrom(line: string, brief?: Partial<Brief>): string {
   const clauses = clean.split(/(?<=[,.;?!])\s+|\s+(?=but |because |and then )/i).map((c) => c.trim()).filter(Boolean);
   const scored = clauses.map((c) => ({c, s: (STRONG.test(c) ? 2 : 0) + (/\?/.test(c) ? 1 : 0) - Math.abs(c.split(' ').length - 5) * 0.2}));
   const best = scored.sort((a, b) => b.s - a.s)[0]?.c ?? clean;
-  const bw = best.split(' ');
-  const strongIdx = bw.findIndex((w) => STRONG.test(w));
-  const from = strongIdx > 4 ? strongIdx - 3 : 0;
-  const out = bw.slice(from, from + 7).join(' ').replace(/[,.;]$/, '');
-  return cap(out) + (/\?/.test(best) && !out.endsWith('?') ? '?' : '');
+  const bw = best.replace(/[.!?,;]+$/, '').split(' ');
+  const isQuestion = /\?$/.test(best) || /^(why|how|what|who|when|where|did|do|does|is|are|can|could|would|should)\b/i.test(best);
+  if (bw.length <= 7) return cap(bw.join(' ')) + (isQuestion ? '?' : '');
+  // Choose the most charged 4–7 word window, anchored at the clause start or end (reads as a phrase).
+  const WEAK = /^(and|but|so|the|a|an|to|of|that|just|you're|i'm|it's|is|are)$/i;
+  let bestWin = bw.slice(0, 7);
+  let bestScore = -Infinity;
+  for (let len = 4; len <= 7; len++) {
+    for (const win of [bw.slice(0, len), bw.slice(-len)]) {
+      const strong = win.filter((w) => STRONG.test(w)).length;
+      const score = strong * 2 + tokens(win.join(' ')).length * 0.6 - len * 0.25 - (WEAK.test(win[0]) ? 1.2 : 0) - (/^why$/i.test(win[0]) ? 0.5 : 0);
+      if (score > bestScore) { bestScore = score; bestWin = win; }
+    }
+  }
+  return cap(bestWin.join(' ')) + (isQuestion ? '?' : '');
 }
 
 export function hookTitleVariants(lines: string[], brief?: Partial<Brief>, n = 3): string[] {
