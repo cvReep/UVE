@@ -1,0 +1,49 @@
+{
+  "name": "ultimate-video-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference-aware AI video editor: analyze edits you admire, turn them into reproducible recipes, generate original first cuts, refine on a real timeline, export and publish.",
+  "scripts": {
+    "setup": "bash scripts/setup.sh",
+    "dev": "node scripts/dev.mjs",
+    "start": "npm run build && NODE_ENV=production tsx src/server/index.ts",
+    "build": "vite build",
+    "server": "tsx watch --clear-screen=false src/server/index.ts",
+    "web": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "demo": "tsx scripts/seed-demo.ts",
+    "e2e": "tsx scripts/e2e.ts",
+    "samples": "bash scripts/fetch-samples.sh"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@fastify/multipart": "^10.1.9",
+    "@fastify/static": "^10.1.12",
+    "@remotion/bundler": "4.0.547",
+    "@remotion/player": "4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.8",
+    "immer": "^11.2.10",
+    "lucide-react": "^1.81.0",
+    "nanoid": "^6.0.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "4.0.547",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

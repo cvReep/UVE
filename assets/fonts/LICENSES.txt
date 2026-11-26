@@ -1,0 +1,3 @@
+Inter and Inter Display (c) The Inter Project Authors — SIL Open Font License 1.1 (https://openfontlicense.org)
+JetBrains Mono (c) JetBrains — SIL Open Font License 1.1
+Bundled so that preview and render use identical typography on every machine.

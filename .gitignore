@@ -1,0 +1,9 @@
+node_modules/
+dist/
+data/
+.env
+*.log
+worker/__pycache__/
+worker/models/whisper/
+samples/media/
+.DS_Store
